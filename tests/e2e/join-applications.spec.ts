@@ -33,7 +33,7 @@ test("募集ページは活動中プロジェクトごとの応募フォーム�
   expect(overflow).toBe(false);
 });
 
-test("プライバシーポリシーは記事報告の送信先と未決定の保持方針を説明する", async ({
+test("プライバシーポリシーは記事報告の送信先と承認済み保持方針を説明する", async ({
   page,
 }) => {
   await page.goto("privacy-policy/");
@@ -49,16 +49,20 @@ test("プライバシーポリシーは記事報告の送信先と未決定の�
   await expect(paragraph).toContainText(
     "Secretが設定されていない場合は問題報告を受け付けません",
   );
+  await expect(paragraph).toContainText("報告者ハッシュは作成後30日");
+  await expect(paragraph).toContainText("重複判定用ハッシュは作成後7日");
   await expect(paragraph).toContainText(
-    "現在の運営Worker定期処理では、これらの記事報告ハッシュや返信先を自動削除していません",
+    "対応状態が「対応済み」で最終更新から180日を超えた報告",
   );
-  await expect(paragraph).toContainText("保持期間と削除手順は未決定");
+  await expect(paragraph).toContainText("未解決報告は自動削除せず");
+  await expect(paragraph).toContainText("作成後365日を超えた報告");
+  await expect(paragraph).toContainText(
+    "この件数の自動通知先は設定されていません",
+  );
   await expect(paragraph).toContainText(
     "法令への適合性と公開前の最終文言は専門家に確認します",
   );
-  await expect(paragraph).not.toContainText("7日間保存");
-  await expect(paragraph).not.toContainText("30日間保存");
-  await expect(paragraph).not.toContainText("180日後");
+  await expect(paragraph).toContainText("自動削除期限を設けていません");
   await expect(paragraph).toContainText("運営Worker内部API");
   await expect(paragraph).toContainText("現在の状態と運営メモ");
   await expect(paragraph).toContainText(

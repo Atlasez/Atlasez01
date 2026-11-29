@@ -12,7 +12,11 @@ Discord通知は内部API中継とは独立しています。Webhook URLはSecre
 
 ### 公開前の依存条件
 
-公開プライバシーポリシーに記載する記事報告データの削除期限は運営決定待ちです。ADMIN `main`の既存定期処理は認証session、rate limit、180日経過した採否確定済み応募を整理しますが、記事報告のhash/contactを消去しません。PR #526 branchでは、記事報告のhash/contactを消去する追加処理に`ADMIN_PERSONAL_DATA_RETENTION_ENABLED=true`のopt-in gateがあります。運営/privacy責任者がデータ種別・目的・起算日・期限・例外を承認し、公開説明と一致するまで本番でこの変数を設定せず、7日・30日・180日を実稼働中の保証として表記しないでください。公開PR #140は期限・専門家確認とCloudflare復旧の受入が完了するまでmerge-readyではありません。記事報告用 `REPORT_IP_HASH_SALT` は秘密値を表示せず、Secret名と正常応答だけを確認します。
+2026-11-30にサイト所有者は次の保持案を承認しました。報告者IP由来hashは作成後30日、content dedup hashは作成後7日、resolved reportの本文・任意返信先・運営メモは最終更新後180日で稼働中D1から消去します。状態や運営メモを解決後に更新した場合、180日の起算点はその更新時刻へ進みます。記事メタデータ・報告種別・対応状態はこの処理では消去しません。未解決報告は自動削除せず、作成後365日を超えた件数を`unresolvedArticleReportsReviewDue`として定期処理ログに出し、担当者が手動で確認します。外部通知先は未設定です。
+
+実装はADMIN PR #649に含めます。`ADMIN_PERSONAL_DATA_RETENTION_ENABLED=true`のopt-inを既存のsession/rate-limit/応募行cleanupに重ね、article_reportsの追加消去と期限超過件数を有効化します。コードをmerge/deployしても、このflagが未設定なら記事報告の追加処理は実行しません。隔離D1境界試験、backup/restore、運営受入を終えるまでproduction flagを有効にしません。公開PR #140は、ADMIN側の実装・有効化手順、専門家によるprivacy文面確認、Cloudflare復旧受入が整うまでmergeしません。
+
+`REPORT_IP_HASH_SALT`が未設定なら公開Workerは記事報告を受け付けず、APIは503を返します。Secretの値は表示・記録せず、名前と隔離環境の正常応答だけを確認します。D1上の消去はTime Travel snapshotやexport済みbackupのコピーを削除しません。R2は現在保留中であり、backup側の保持・削除期限と復旧実績は未確定です。
 
 ## 運営用の確認画面
 
@@ -45,9 +49,10 @@ npx --yes wrangler d1 execute atlasez-reports-local --local --config wrangler.lo
 - 利用者入力: 報告種別、内容、返信先（任意）
 - 迷惑送信対策: 非表示のハニーポット、入力長の制限、送信前の最小滞在時間、同一記事・同一内容の7日間の重複拒否
 - 連投対策: 送信回数制限のため、アクセス元IPとWorker Secret `REPORT_IP_HASH_SALT` を使ったハッシュを保存し、1時間あたり3件・24時間あたり8件までに制限。生のIPアドレスはD1へ保存しない。ソルトが未設定の場合は弱いハッシュを保存せず、送信を受け付けない
-- 重複対策: 記事ID・報告種別・本文から作成するハッシュを使い、7日以内の同じ報告を拒否する。現行ADMIN `main`はこのhashを定期消去しない
-- 保持期限: 報告者hashと返信先の自動削除期限は未決定で、現行ADMIN `main`の定期処理はこれらを消去しない。候補期間を公開・設定する前に運営/privacy責任者が起算日・例外・バックアップコピーを含めて決定する
-- 報告本文・現在の運営メモには固定の自動削除期限を設定していない。変更前の状態を記録する対応履歴は保存していない。保持期間・不要になった記録の削除手順は運営決定事項であり、応募募集の一般公開前に確定する
+- 重複対策: 記事ID・報告種別・本文から作成するhashを使い、7日以内の同じ報告を拒否する。承認済みcleanupでは作成後7日を超えたhashを消去する
+- 保持期限: 報告者hashは作成後30日、resolved reportのcontactは対応状態がresolvedで最終更新後180日を超えたとき消去する。未解決の返信先は自動消去しない
+- 報告本文・運営メモ: resolved reportのdetails/admin_noteはresolved状態で最終更新後180日を超えたとき消去する。未解決報告は自動削除せず、作成後365日超の件数をログへ出して担当者が確認する。通知先は未設定
+- 記事名・URL・記事ID・分野・カテゴリ・言語・報告種別・状態は上記cleanupでは消去しない。固定の自動削除期限は未決定
 - 上記の削除処理は稼働中D1の値を対象とする。Time Travel snapshotや取得済みexport内のコピーを自動削除するものではない。バックアップコピーのアクセス制限、保持期間、削除方法は別途決定する。
 
 ## 閲覧統計（運営サイト）
