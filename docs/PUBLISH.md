@@ -1,67 +1,42 @@
-# 公開チェックリスト（Cloudflare Workers）
+# 公開サイトの記事公開
 
-記事公開は内容の査読とコード変更のレビューを経て、公開サイト正本
-`Atlasez/Atlasez01` の `main` に反映します。本番はCloudflare Worker
-`atlasez01`（`https://atlasez.org`）です。GitHub Pagesは確認用ミラーであり、
-Cloudflare Pagesも本番の配信経路ではありません。Workerの固定値、ビルドゲート、
-デプロイ検証は [`DEPLOYMENT.md`](DEPLOYMENT.md) を正本として参照してください。
+公開サイトの正本は `Atlasez/Atlasez01` の `main`、本番Workerは `atlasez01` です。
+編集画面で保存された記事版を対象にGitHub PRを作成し、CI・レビュー・mainへの取り込みを経て公開します。
+編集者向けの公開操作は従来どおりで、候補登録やCloudflare Version切替はWorkers Builds内で進めます。
 
-## 1. 記事を査読に出す
+## 公開の順序
 
-1. [`ADDING_ARTICLES.md`](ADDING_ARTICLES.md) と
-   [`EDITORIAL_WORKFLOW.md`](EDITORIAL_WORKFLOW.md) に従い記事を作成します。
-2. ローカルで下書きと公開後の表示を確認し、内容・引用・ライセンス・参照リンクを
-   担当者が査読します。
-3. 査読と公開承認が終わるまで `status: draft` または `status: in-review` を保ちます。
-   これらは本番ビルドから除外されます。
-4. 承認後にだけ `status: published` とし、対象記事、URL、概念・前提関係への影響を
-   PR本文に記録します。PRはCIと人間のレビューを通してから `main` へ反映します。
+Cloudflare Workers Buildsだけを本番配信経路に保ち、Deploy commandの
+`npm run deploy:production` が次の順で処理します。
 
-## 2. 本番反映を確認する
+1. `main`の固定SHAからサイトをビルドし、記事ごとの `articleId`・D1版ID・公開状態を含む候補マニフェストを作る。
+2. `wrangler versions upload` でWorker Versionをアップロードする。ここでは読者向け配信を切り替えない。
+3. ADMIN Workerへ署名付きマニフェストを送り、候補Versionと実際に含む記事・版IDをD1へ保存する。
+4. D1の候補保存が成功した場合だけ、`wrangler versions deploy <version-id>@100%` で本番へ切り替える。
+5. ADMIN WorkerがCloudflareの最新Deploymentを読み、対象Versionの100%配信を確認してD1公開履歴を追記する。
 
-Workers Buildsが正しく接続・設定されている場合、`main` への反映をきっかけに固定Worker
-`atlasez01` へ本番ビルド・デプロイします。接続が未成立、Build失敗、SHA不一致の場合は
-配信完了とせず、原因を記録して復旧を待ちます。PRブランチやローカルからの直接deploy、Dashboard Editorの
-手動Upload、GitHub Actionsによる別の本番deploy経路は使いません。
+候補のD1保存に失敗した場合は4へ進まず、現在の公開Versionを維持します。切替後に公開履歴の追記だけが失敗した場合は、分ごとのADMIN Worker照合処理がCloudflareの有効Deploymentと候補記録を照合し、D1履歴と記事ごとの公開版ポインターを補修します。PRの作り直しや本文コピーは行いません。
 
-公開完了とする前に、次を確認してPRまたは運用記録へ残します。
+## 必須設定
 
-- CIが成功し、CloudflareのBuild/Deploymentが対象のmain SHAを処理した。
-- CloudflareのDeployment/VersionでWorker名 `atlasez01`、Version、配信率100%を確認した。
-- `https://atlasez.org/build-info.json` のcommit SHAが対象main SHAと一致した。
-- 認証済みChromeで公開URL、記事、検索、学習地図、数式を確認した。
-- 公開記事URL、確認時刻、確認者、対象SHAを記録した。
+新しい処理を使う前に、ADMIN側の候補・履歴migrationをレビュー後の明示手順で適用し、ADMIN Workerを更新してください。Workers BuildsとADMIN Workerに同じSecretを登録します。
 
-Build失敗、Worker名・SHA・Version・配信率の不一致、`build-info.json`欠落、画面の
-異常があれば公開完了として扱わず、状況を記録して担当者へ引き継ぎます。推測で
-rollback、Version promote、cache purge、route変更、直接deployを行いません。
+| 設定                               | 保存先                                      | 用途                                       |
+| ---------------------------------- | ------------------------------------------- | ------------------------------------------ |
+| `EDITORIAL_RELEASE_ENDPOINT`       | Workers Builds variable                     | ADMIN Workerの候補登録API URL              |
+| `EDITORIAL_RELEASE_WEBHOOK_SECRET` | Workers Builds secret / ADMIN Worker secret | Buildからの候補・切替通知を署名            |
+| `CLOUDFLARE_WORKERS_READ_TOKEN`    | ADMIN Worker secret                         | `atlasez01` のDeployment/Versionだけを照合 |
 
-## 3. 訂正と非公開化
+Cloudflare API tokenは`Workers Scripts Read`の読み取り専用にし、対象Workerへ範囲を限定します。
+Secretや公開用URLはbuild-info、記事、GitHub Actionsへ書きません。設定変更は値・権限・復旧方法をPRでレビューしてから行います。
 
-訂正は承認済み原稿から差分を作り、変更理由、影響する記事・リンク、旧版との関係を
-PRに記録します。査読とCIが完了するまで、本番の公開本文を直接書き換えません。
+## 確認
 
-記事を非公開にする場合は、理由、対象URL、参照元記事・概念グラフ・検索への影響、
-復旧方法をレビューします。`status: draft` または `status: in-review` に変更して
-PRを作り、CIとレビュー、main反映後のWorker配信、公開URL・一覧・検索からの除外を
-確認します。履歴を残し、確認が終わるまで削除や別Workerへの切替を行いません。
+- GitHub PRのCI・レビュー・main mergeが成功している。
+- Workers Buildsが対象main SHAをビルドし、候補Versionをアップロードした。
+- D1に候補Version、記事一覧、各記事の版IDが保存された。
+- Cloudflare Worker `atlasez01` の最新Deploymentが対象Versionを100%配信している。
+- D1公開履歴のCloudflare Version ID・Deployment IDがCloudflareの状態と一致している。
+- `https://atlasez.org/build-info.json` のcommit SHA、公開記事、検索、学習地図、数式を確認した。
 
-## 4. 閲覧者向け確認
-
-- トップ `/` と学習サイト `/atlas/ja/` が開く。
-- 公開記事URLが正しく表示され、承認した版と一致する。
-- 検索 `/atlas/ja/search/` と学習地図 `/atlas/ja/map/` に公開状態が反映される。
-- `/robots.txt` と sitemap が `atlasez.org` を指し、公開ページに意図しない `noindex` がない。
-- PC幅と390px幅で横はみ出しがなく、数式やリンクが使用できる。
-
-## 5. ローカル確認
-
-本番へ出す前に、記事のstatusを公開せずローカル表示を確認できます。
-
-```bash
-npm ci
-npm run dev
-```
-
-ビルド設定、CI、main SHA、Cloudflare Versionの照合については、必ず
-[`DEPLOYMENT.md`](DEPLOYMENT.md) の手順に従ってください。
+候補登録・Version・Deployment・build-infoのSHAが合わない場合は後続処理を止め、原因を記録します。推測で別Versionの昇格、rollback、cache purge、Route変更を行いません。

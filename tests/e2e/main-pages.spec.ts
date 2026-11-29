@@ -73,6 +73,16 @@ test.describe("公式サイト", () => {
     );
   });
 
+  test("プライバシーポリシーに応募データの保持とDiscord取扱いを示す", async ({
+    page,
+  }) => {
+    await page.goto("privacy-policy/");
+    const policy = page.locator(".reading");
+    await expect(policy).toContainText("最終更新から180日");
+    await expect(policy).toContainText("応募を完了しなかった場合");
+    await expect(policy).toContainText("応募記録をDiscordへ転送しません");
+  });
+
   test("お知らせの個別ページが開ける", async ({ page }) => {
     await page.goto("news/");
     await page.getByRole("link", { name: /ベータ版を公開/ }).click();
