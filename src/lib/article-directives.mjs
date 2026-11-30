@@ -15,6 +15,7 @@ const DIRECTIVE_LABELS = {
   note: "注",
   warning: "注意",
   tip: "ヒント",
+  vertical: "古文",
 };
 
 export const ARTICLE_DIRECTIVE_NAMES = new Set([
@@ -37,6 +38,7 @@ export const ARTICLE_DIRECTIVE_NAMES = new Set([
   "folding",
   "supp",
   "rem",
+  "vertical",
 ]);
 
 const SEMANTIC_CLASSES = {
@@ -323,6 +325,16 @@ const directiveMarkup = (marker) => {
     };
   }
 
+  if (marker.name === "vertical") {
+    const kind = /漢文/u.test(marker.title) ? "kanbun" : "kobun";
+    return {
+      open: `<section class="article-vertical article-vertical-${kind}" data-directive="vertical" data-writing-mode="${kind}">`,
+      title: titleParagraph(marker, { className: "article-vertical-title" }),
+      bodyOpen: `<div class="article-vertical-body">`,
+      close: "</div></section>",
+    };
+  }
+
   const semanticClass = SEMANTIC_CLASSES[marker.name];
   if (semanticClass) {
     return {
@@ -369,6 +381,38 @@ const transformContainer = (node, visit, file) => {
 
   const { children: label, body } = directiveLabel(node);
   const name = String(node.name);
+  if (name === "vertical") {
+    const labelText = (label ?? [])
+      .map((child) =>
+        String(
+          child.value ??
+            child.children?.map((part) => part.value ?? "").join("") ??
+            "",
+        ),
+      )
+      .join("");
+    const kind = /漢文/u.test(labelText) ? "kanbun" : "kobun";
+    node.type = "blockquote";
+    node.data = {
+      hName: "section",
+      hProperties: {
+        className: ["article-vertical", `article-vertical-${kind}`],
+        "data-directive": "vertical",
+        "data-writing-mode": kind,
+      },
+    };
+    node.children = [
+      renderedParagraph(
+        "p",
+        ["article-vertical-title"],
+        label ?? [textNode("古文")],
+      ),
+      renderedContainer("div", ["article-vertical-body"], body),
+    ];
+    delete node.name;
+    delete node.attributes;
+    return;
+  }
   if (name === "rem") {
     const title = renderedParagraph(
       "p",
@@ -604,5 +648,47 @@ export function remarkArticleDirectives() {
     while (stack.length)
       output.push({ type: "html", value: stack.pop().close });
     tree.children = output;
+  };
+}
+
+const rubyNotation = /｜([^｜《\r\n]+)《([^《》\r\n]+)》/gu;
+
+function rubyNodes(value) {
+  const nodes = [];
+  const source = String(value ?? "");
+  let cursor = 0;
+  for (const match of source.matchAll(rubyNotation)) {
+    const start = match.index ?? 0;
+    if (start > cursor)
+      nodes.push({ type: "text", value: source.slice(cursor, start) });
+    nodes.push({
+      type: "html",
+      value: `<ruby>${escapeHtml(match[1])}<rt>${escapeHtml(match[2])}</rt></ruby>`,
+    });
+    cursor = start + match[0].length;
+  }
+  if (cursor === 0) return null;
+  if (cursor < source.length)
+    nodes.push({ type: "text", value: source.slice(cursor) });
+  return nodes;
+}
+
+/** Render the editor's `｜漢字《かんじ》` ruby notation in published articles. */
+export function remarkJapaneseRuby() {
+  return (tree) => {
+    const visit = (parent) => {
+      if (!parent || !Array.isArray(parent.children)) return;
+      const children = [];
+      for (const child of parent.children) {
+        if (child?.type === "text") {
+          children.push(...(rubyNodes(child.value) ?? [child]));
+        } else {
+          visit(child);
+          children.push(child);
+        }
+      }
+      parent.children = children;
+    };
+    visit(tree);
   };
 }

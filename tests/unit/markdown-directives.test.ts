@@ -10,6 +10,7 @@ import {
   parseArticleDirectiveMarker,
   remarkArticleDirectives,
   remarkArticleOrderedListContinuation,
+  remarkJapaneseRuby,
 } from "../../src/lib/article-directives.mjs";
 
 type TestNode = {
@@ -42,6 +43,7 @@ const render = async (source: string) => {
     .use(remarkDirective)
     .use(remarkArticleOrderedListContinuation)
     .use(remarkArticleDirectives)
+    .use(remarkJapaneseRuby)
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)
     .use(rehypeStringify, { allowDangerousHtml: true });
@@ -162,6 +164,32 @@ describe("math article directives", () => {
       'class="article-directive article-directive-remark"',
     );
     expect(plainText(tree)).toContain("補足の本文\n複数行の本文");
+  });
+
+  it("renders vertical Japanese passages and ruby in the published article pipeline", async () => {
+    const html = await render(
+      [
+        ":::vertical[古文]",
+        "",
+        "｜昔《むかし》、竹取の翁ありけり。",
+        "",
+        ":::",
+        "",
+        ":::vertical[漢文]",
+        "",
+        "子曰く。",
+        "",
+        ":::",
+      ].join("\n"),
+    );
+
+    expect(html).toContain(
+      '<section class="article-vertical article-vertical-kobun" data-directive="vertical" data-writing-mode="kobun">',
+    );
+    expect(html).toContain("<ruby>昔<rt>むかし</rt></ruby>");
+    expect(html).toContain(
+      '<section class="article-vertical article-vertical-kanbun" data-directive="vertical" data-writing-mode="kanbun">',
+    );
   });
 
   it("parses directive titles with an optional statement id", () => {

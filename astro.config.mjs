@@ -9,6 +9,7 @@ import rehypeMathjax from "rehype-mathjax/svg";
 import {
   remarkArticleDirectives,
   remarkArticleOrderedListContinuation,
+  remarkJapaneseRuby,
 } from "./src/lib/article-directives.mjs";
 import { renderArticleTikz } from "./src/lib/markdown-tikz.mjs";
 
@@ -274,6 +275,7 @@ export default defineConfig({
         remarkArticleOrderedListContinuation,
         remarkDirective,
         remarkArticleDirectives,
+        remarkJapaneseRuby,
         renderArticleTikz,
       ],
       rehypePlugins: [

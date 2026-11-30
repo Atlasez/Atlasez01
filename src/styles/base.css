@@ -282,6 +282,52 @@ details .details-body {
   font-style: normal;
 }
 
+.article-body .article-vertical {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius);
+  margin-block: var(--space-5);
+  padding: var(--space-3);
+}
+
+.article-body .article-vertical-title {
+  color: var(--text-secondary);
+  font-size: 0.85em;
+  font-weight: 700;
+  margin: 0 0 var(--space-2);
+}
+
+.article-body .article-vertical-body {
+  background: var(--background-secondary);
+  border: 1px solid var(--border-default);
+  box-sizing: border-box;
+  height: min(34rem, 68vh);
+  max-width: 100%;
+  min-height: 15rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--space-3);
+  scrollbar-gutter: stable;
+  text-orientation: mixed;
+  writing-mode: vertical-rl;
+}
+
+.article-body .article-vertical-body > :first-child {
+  margin-block-start: 0;
+}
+
+.article-body .article-vertical-body > :last-child {
+  margin-block-end: 0;
+}
+
+.article-body .article-vertical-body ruby {
+  ruby-position: over;
+}
+
+.article-body .article-vertical-body rt {
+  color: var(--text-secondary);
+  font-size: 0.55em;
+}
+
 @media (max-width: 767px) {
   h1 {
     font-size: calc(1.45rem * var(--text-scale));
