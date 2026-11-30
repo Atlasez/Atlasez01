@@ -55,6 +55,9 @@ const {
 // 学習リストと「はじめての方へ」は、ホーム以外からも直接アクセスしたい主要導線として残す。
 const nav = [
   { label: t(locale, "learningList"), href: atlasPath(locale, "list") },
+  ...(locale === "ja"
+    ? [{ label: "文字ツール", href: atlasPath(locale, "tools") }]
+    : []),
 ];
 const guide = {
   label: t(locale, "forBeginners"),

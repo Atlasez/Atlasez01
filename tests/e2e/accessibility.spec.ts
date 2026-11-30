@@ -21,6 +21,7 @@ const pages = [
   "atlas/ja/map/",
   "atlas/ja/search/",
   "atlas/ja/list/",
+  "atlas/ja/tools/",
 ];
 
 for (const path of pages) {
