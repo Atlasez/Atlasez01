@@ -186,6 +186,10 @@ describe("math article directives", () => {
     expect(html).toContain(
       '<section class="article-vertical article-vertical-kobun" data-directive="vertical" data-writing-mode="kobun">',
     );
+    expect(html).toContain('class="article-vertical-body"');
+    expect(html).toContain(
+      'role="region" aria-label="古文の縦書き本文。横にスクロールできます。" tabindex="0"',
+    );
     expect(html).toContain("<ruby>昔<rt>むかし</rt></ruby>");
     expect(html).toContain(
       '<section class="article-vertical article-vertical-kanbun" data-directive="vertical" data-writing-mode="kanbun">',

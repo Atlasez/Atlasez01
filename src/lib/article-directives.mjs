@@ -330,7 +330,7 @@ const directiveMarkup = (marker) => {
     return {
       open: `<section class="article-vertical article-vertical-${kind}" data-directive="vertical" data-writing-mode="${kind}">`,
       title: titleParagraph(marker, { className: "article-vertical-title" }),
-      bodyOpen: `<div class="article-vertical-body">`,
+      bodyOpen: `<div class="article-vertical-body" role="region" aria-label="${kind === "kanbun" ? "漢文" : "古文"}の縦書き本文。横にスクロールできます。" tabindex="0">`,
       close: "</div></section>",
     };
   }
@@ -407,7 +407,11 @@ const transformContainer = (node, visit, file) => {
         ["article-vertical-title"],
         label ?? [textNode("古文")],
       ),
-      renderedContainer("div", ["article-vertical-body"], body),
+      renderedContainer("div", ["article-vertical-body"], body, {
+        role: "region",
+        "aria-label": `${kind === "kanbun" ? "漢文" : "古文"}の縦書き本文。横にスクロールできます。`,
+        tabIndex: 0,
+      }),
     ];
     delete node.name;
     delete node.attributes;
